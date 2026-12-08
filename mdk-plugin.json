@@ -43,6 +43,17 @@
       "description": "Streams an agent turn over SSE; write tools pause for an operator's approval.",
       "auth": true,
       "stream": true,
+      "http": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "description": "The session the turn belongs to.",
+            "schema": { "type": "string" }
+          }
+        ]
+      },
       "errors": [
         "ERR_AUTH_PERM_DENIED",
         "ERR_AGENT_SESSION_NOT_FOUND",
@@ -61,6 +72,24 @@
       "handler": "./controllers/approvals.js",
       "description": "Approves or rejects a paused write, resuming or ending the turn.",
       "auth": true,
+      "http": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "description": "The session the approval belongs to.",
+            "schema": { "type": "string" }
+          },
+          {
+            "in": "path",
+            "name": "approvalId",
+            "required": true,
+            "description": "The approval the `pending_approval` event carried.",
+            "schema": { "type": "string" }
+          }
+        ]
+      },
       "errors": [
         "ERR_AUTH_PERM_DENIED",
         "ERR_AGENT_SESSION_NOT_FOUND",
@@ -74,6 +103,17 @@
       "handler": "./controllers/sessions.js#remove",
       "description": "Deletes a session owned by the caller.",
       "auth": true,
+      "http": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "description": "The session to delete.",
+            "schema": { "type": "string" }
+          }
+        ]
+      },
       "errors": [
         "ERR_AUTH_PERM_DENIED",
         "ERR_AGENT_SESSION_NOT_FOUND",
