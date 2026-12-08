@@ -32,8 +32,5 @@
   "devDependencies": {
     "brittle": "3.18.0",
     "standard": "17.1.0"
-  },
-  "overrides": {
-    "@fastify/static": "10.1.2"
   }
 }
