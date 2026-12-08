@@ -71,7 +71,7 @@ The manifest's `setup` block asks for these values, read from `config.agent` at 
 
 ### MCP shape
 
-`agent.mcp`, as [`@tetherto/mdk-agent`][mdk-agent] 0.14.0 reads it. Set `credential` or `token`, not both:
+`agent.mcp`, as [`@tetherto/mdk-agent`][mdk-agent] 0.15.0 reads it. Set `credential` or `token`, not both:
 
 | Key                     | Status   | Type     | Default | Description                                          |
 | ----------------------- | -------- | -------- | ------- | ---------------------------------------------------- |
@@ -105,7 +105,7 @@ An approval by an identity the Gateway verified is passed to the agent as `{ app
 else an older `authVerifier`'s user id. `by` is the bare `sub`, without the `kind:` the session binding adds, because the
 Kernel's command log names its callers that way and the two then line up there. An
 `@tetherto/mdk-agent` release that takes this form sends `by` with the write, and the Kernel's write-command log then records it as
-`approvedBy` beside the agent's service account. The 0.14.0 agent reads the object as an approval and names nobody. The `local`
+`approvedBy` beside the agent's service account. The 0.15.0 agent reads the object as an approval and names nobody. The `local`
 operator of a Gateway that verifies no token is never named.
 
 [`tests/plugin.test.js`](tests/plugin.test.js) is the executable spec for this contract: envelope stamping, the approval pause and
@@ -132,7 +132,7 @@ resume order, the timeout path (write blocked, reported as expired), and per-ide
 | Creating a session answers `503 ERR_AGENT_UNAVAILABLE: … answered 401: its token was refused` | Another stack issued the token, or `agent.mcp.token` expired | Point `credential.gatewayUrl` at the Gateway of the stack `mdk run mcp` belongs to, or replace `token` with `credential` |
 | Creating a session answers `503 ERR_AGENT_UNAVAILABLE: … mcp.credential.file … unreadable` | The credential file is missing, or the path does not resolve from the directory `mdk run` started in | Run `mdk sa add <name>` from the project directory, and start `mdk run` there |
 | `agent.mcp.credential` is set, but the agent never calls a tool | `mdk run mcp` lists only the tools the account's roles allow, and no rule grants it a route | Bind the account to a role in `spec.rbac`, run `mdk rbac apply`, then restart `mdk run`: the agent reads its tool list once, when the first session creates it |
-| `npm ci` fails fetching `mdk` | `@tetherto/mdk-agent` is not on npm yet, so the app installs the `tetherto/mdk` GitHub repo as `mdk` (a git dependency) and loads `mdk/backend/core/agent` | Allow npm to fetch from GitHub (npm 12 also needs `allow-git` set) |
+| A nested `@tetherto/mdk-*` copy under `node_modules/@tetherto/mdk-agent` or `…/mdk-gateway` | This app pins both to one MDK version; a project on a different one resolves its own copy beside this app's | Install the app release that matches your stack's MDK version. `npm ls @tetherto/mdk-gateway` in the project shows one entry when they match |
 
 ## Develop
 
@@ -145,13 +145,9 @@ npm test
 ```
 
 > [!NOTE]
-> The `@tetherto/mdk-*` dependencies resolve from npm. Until they are published, run the tests against an MDK checkout that has
-> run `npm ci`:
->
-> ```bash
-> MDK=/path/to/mdk
-> NODE_ENV=test NODE_PATH=$MDK/node_modules $MDK/node_modules/.bin/brittle tests/*.test.js
-> ```
+> `@tetherto/mdk-gateway` and `@tetherto/mdk-agent` are pinned to one exact MDK version, so this app and the stack it runs in
+> share a single copy of every `@tetherto/mdk-*` package. Moving to a new MDK release means bumping both pins, regenerating
+> `package-lock.json`, and raising this app's own `version` in `package.json` and `mdk-app.yaml` to match.
 
 ## Directory layout
 
