@@ -64,7 +64,7 @@ The manifest's `setup` block asks for these values, read from `config.agent` at 
 | `mode`        | Optional | `'external'` or `'managed'` | `'external'` if `baseURL` is set, else `'managed'` | Picks how the agent reaches the model |
 | `baseURL`     | Optional | `string` | None    | Required in `external` mode: the URL of an already-running OpenAI-compatible server |
 | `apiKey`      | Optional | `string` | `qvac`  | Used only in `external` mode                         |
-| `modelConfig` | Optional | `object` | `{ ctx_size: 16384, reasoning_budget: 0, tools: true }` | Used only in `managed` mode; overrides `qvac serve`'s own defaults, which are too small to use as-is |
+| `modelConfig` | Optional | `object` | Set by `@tetherto/mdk-agent` (`{ ctx_size: 16384, reasoning_budget: 0, tools: true }`) | Used only in `managed` mode; overrides `qvac serve`'s own defaults, which are too small to use as-is |
 
 **`managed`** (the default when `baseURL` is omitted) has the agent spawn and own the QVAC server itself for `model` at app boot using the bundled `@qvac/cli` (`optionalDependencies`), which needs the agent and the GPU on the same OS.
 **`external`** connects to an already-running OpenAI-compatible server at `baseURL` (such as a shared inference machine), any such server and not only QVAC's own.

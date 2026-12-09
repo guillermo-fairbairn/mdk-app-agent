@@ -56,8 +56,14 @@ function loadAgentPlugin (events, record, opts = {}) {
     dataProxy: {}
   })
   const plugin = loadPlugin(PLUGIN_DIR, context)
-  const [status, create, message, approve, remove] = plugin.routes.map(r => r._handler)
-  return { status, create, message, approve, remove }
+  const byId = (id) => plugin.routes.find(r => r.id === id)._handler
+  return {
+    status: byId('agent.status'),
+    create: byId('agent.session.create'),
+    message: byId('agent.session.message'),
+    approve: byId('agent.approval.decide'),
+    remove: byId('agent.session.delete')
+  }
 }
 
 function makeReq (user, perms, extra = {}) {
@@ -716,7 +722,7 @@ test('model-download - normalizes progress, closes SDK, and skips cleanly when S
   t.is(closed, 1, 'always closes the SDK after download')
 })
 
-test('agent plugin - normalizes managed QVAC provider model alias and default tools config', async (t) => {
+test('agent plugin - normalizes managed QVAC provider model alias without duplicating modelConfig defaults', async (t) => {
   let received = null
   const { create } = loadAgentPlugin(PLAIN_TURN, {}, {
     provider: { kind: 'qvac', model: 'qwen3-4b' },
@@ -728,7 +734,7 @@ test('agent plugin - normalizes managed QVAC provider model alias and default to
 
   await create(makeReq('op-a', CHAT))
   t.is(received.provider.model, 'QWEN3_4B_INST_Q4_K_M', 'resolves qwen3-4b alias before passing to createAgent')
-  t.alike(received.provider.modelConfig, { tools: true }, 'enables tools: true by default in managed mode')
+  t.is(received.provider.modelConfig, undefined, 'leaves modelConfig defaults to @tetherto/mdk-agent')
 
   let overrideReceived = null
   const override = loadAgentPlugin(PLAIN_TURN, {}, {
@@ -757,23 +763,57 @@ test('agent plugin - normalizes managed QVAC provider model alias and default to
   t.is(externalReceived.provider.modelConfig, undefined, 'does not inject modelConfig in external mode')
 })
 
-test('model-download - trims aliases, ignores prototype keys, and handles NaN percentage', async (t) => {
+test('agent plugin - a pre-fetch error logs a warning and still falls through to managed mode startup', async (t) => {
+  const readyCbs = []
+  const warnings = []
+  const logger = {
+    error () {},
+    info () {},
+    debug () {},
+    warn: (...args) => warnings.push(args.join(' '))
+  }
+  const { status, create } = loadAgentPlugin(PLAIN_TURN, {}, {
+    logger,
+    onReady: (fn) => readyCbs.push(fn),
+    provider: { kind: 'qvac', model: 'qwen3-4b' },
+    downloadModel: async () => { throw new Error('transient p2p timeout') },
+    factory: async () => ({
+      provider: { modelId: 'QWEN3_4B_INST_Q4_K_M' },
+      waitReady: async () => 25,
+      createSession: async () => scriptedSession(PLAIN_TURN, {})
+    })
+  })
+
+  readyCbs[0]()
+  await waitFor(async () => (await status()).state === 'ready')
+
+  t.is((await status()).state, 'ready', 'reaches ready despite pre-fetch error')
+  t.is((await status()).error, null, 'no error after fallback succeeds')
+  t.ok(warnings.some(w => w.includes('transient p2p timeout')), 'logs pre-fetch failure as warning')
+  const { sessionId } = await create(makeReq('op-a', CHAT))
+  t.ok(sessionId, 'sessions work normally after pre-fetch fallback')
+})
+
+test('model-download - trims aliases, ignores prototype keys, handles NaN percentage, and tolerates sync close()', async (t) => {
   const { resolveModelId, downloadModel } = require('../lib/model-download')
   t.is(resolveModelId(' qwen3-4b '), 'QWEN3_4B_INST_Q4_K_M', 'trims whitespace before alias lookup')
   t.is(resolveModelId('toString'), 'toString', 'ignores Object.prototype keys')
 
   const seen = []
+  let closed = 0
   await downloadModel('qwen3-4b', {
     loadSdk: async () => ({
       QWEN3_4B_INST_Q4_K_M: 'pear://qwen3-4b',
       downloadAsset: async ({ onProgress }) => {
         onProgress({ percentage: NaN, downloaded: 500, total: 1000 })
         onProgress({ percentage: Infinity, downloaded: Infinity, total: 1000 })
-      }
+      },
+      close: () => { closed++ }
     }),
     onProgress: (p) => seen.push(p)
   })
 
+  t.is(closed, 1, 'synchronous close() succeeds without throwing')
   t.alike(seen, [
     { progress: 0.5, downloadedBytes: 500, totalBytes: 1000 },
     { progress: null, downloadedBytes: null, totalBytes: 1000 }
